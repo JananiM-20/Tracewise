@@ -1,0 +1,71 @@
+# Environment files & secrets (preserve .env*.example templates)
+.env
+.env.*
+!.env.example
+!.env*.example
+*.pem
+*.key
+
+# Python virtual environments & bytecode
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+
+# Testing & coverage artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Local uploads, temp files, local databases & logs
+uploads/
+local_uploads/
+storage/
+tmp/
+temp/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Testing
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs and temporary files
+*.log
+tmp/
+temp/
+uploads/
+local_uploads/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3

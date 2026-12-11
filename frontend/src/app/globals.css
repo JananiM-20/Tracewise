@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-lato), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-gelasio), Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-mono: var(--font-spline-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-tw-surface: #FAF8F5;
+  --color-tw-surface-elevated: #FFFFFF;
+  --color-tw-surface-container: #EAE6DD;
+  --color-tw-surface-subtle: #F4F1EA;
+
+  --color-tw-primary: #005C55;
+  --color-tw-primary-hover: #004741;
+  --color-tw-primary-container: #0F766E;
+
+  --color-tw-secondary: #4F645D;
+  --color-tw-secondary-container: #DCECE9;
+
+  --color-tw-tertiary: #794225;
+  --color-tw-tertiary-tint: #F6ECE6;
+
+  --color-tw-fact-surface: #E6F3F0;
+  --color-tw-fact-ink: #004741;
+
+  --color-tw-ink: #23221F;
+  --color-tw-ink-muted: #57554E;
+  --color-tw-outline: #74736A;
+  --color-tw-outline-variant: #DDD8CE;
+  --color-tw-error: #BA1A1A;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: #FAF8F5;
+    --foreground: #23221F;
+    --surface: #FAF8F5;
+    --surface-container: #EAE6DD;
+    --primary: #005C55;
+    --primary-container: #0F766E;
+    --secondary: #4F645D;
+    --secondary-container: #DCECE9;
+    --tertiary: #794225;
+    --outline: #74736A;
+    --outline-variant: #DDD8CE;
+    --fact-ink: #004741;
+    --fact-surface: #E6F3F0;
+    --error: #BA1A1A;
+  }
+
+  html {
+    background-color: #FAF8F5;
+    color: #23221F;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #FAF8F5;
+    color: #23221F;
+    font-family: var(--font-lato), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-gelasio), Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
+.font-ui-mono {
+  font-family: var(--font-spline-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Warm restrained scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F4F1EA;
+}
+::-webkit-scrollbar-thumb {
+  background: #DDD8CE;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #74736A;
+}
+
+@media print {
+  html,
+  body {
+    background-color: #FFFFFF !important;
+    color: #23221F !important;
+  }
+}
