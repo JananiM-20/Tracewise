@@ -58,19 +58,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(configured);
   const syncRequestCounter = useRef(0);
+  const syncInFlightUserIdRef = useRef<string | null>(null);
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   const syncUserCases = useCallback(async (userId: string | null, force = false) => {
     setBackendSessionUser(userId);
     if (!userId) {
+      syncInFlightUserIdRef.current = null;
       syncRequestCounter.current += 1;
       return;
     }
 
     const currentSnap = getBackendSyncSnapshot();
-    if (!force && currentSnap.userId === userId && currentSnap.status === "ready") {
+    if (
+      !force &&
+      ((currentSnap.userId === userId && currentSnap.status === "ready") ||
+        syncInFlightUserIdRef.current === userId)
+    ) {
       return;
     }
 
+    syncInFlightUserIdRef.current = userId;
     const reqId = ++syncRequestCounter.current;
     setBackendCasesLoading(userId);
     try {
@@ -96,6 +107,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           ? err.message
           : "Unable to load your saved cases from the backend.";
       setBackendCasesError(userId, errMsg, errStatus);
+    } finally {
+      if (syncRequestCounter.current === reqId) {
+        syncInFlightUserIdRef.current = null;
+      }
     }
   }, []);
 
@@ -103,29 +118,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!configured) return;
 
     let active = true;
+    let hydrated = false;
     const supabase = createSupabaseBrowserClient();
 
     const hydrate = async () => {
       try {
-        const [{ data: sessionData }, { data: userData }] = await Promise.all([
-          supabase.auth.getSession(),
-          supabase.auth.getUser(),
-        ]);
+        const { data: userData, error: userError } = await supabase.auth.getUser();
         if (!active) return;
-        const verifiedUser = userData.user ?? null;
-        setSession(verifiedUser ? sessionData.session : null);
-        setUser(verifiedUser);
-        if (verifiedUser) {
-          void syncUserCases(verifiedUser.id);
-        } else {
+        const verifiedUser = !userError ? userData.user ?? null : null;
+        if (!verifiedUser) {
+          setSession(null);
+          setUser(null);
           setBackendSessionUser(null);
+          return;
         }
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!active) return;
+        setSession(sessionData.session ?? null);
+        setUser(verifiedUser);
+        void syncUserCases(verifiedUser.id);
       } catch {
         if (!active) return;
         setSession(null);
         setUser(null);
         setBackendSessionUser(null);
       } finally {
+        hydrated = true;
         if (active) setLoading(false);
       }
     };
@@ -136,10 +154,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (event === "INITIAL_SESSION" && !hydrated) {
+        return;
+      }
+
       const nextUser = nextSession?.user ?? null;
       setSession(nextSession);
       setUser(nextUser);
       setLoading(false);
+
       if (nextUser) {
         const currentSnap = getBackendSyncSnapshot();
         const shouldForce =
@@ -148,8 +171,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         setBackendSessionUser(null);
       }
-      if (event === "SIGNED_OUT" && isProtectedRoute(pathname)) {
-        router.replace(`/auth/login?next=${encodeURIComponent(pathname)}`);
+
+      const currentPath = pathnameRef.current;
+      if (event === "SIGNED_OUT" && isProtectedRoute(currentPath)) {
+        router.replace(`/auth/login?next=${encodeURIComponent(currentPath)}`);
       }
     });
 
@@ -157,7 +182,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       active = false;
       subscription.unsubscribe();
     };
-  }, [configured, pathname, router, syncUserCases]);
+  }, [configured, router, syncUserCases]);
 
   useEffect(() => {
     if (configured && !loading && !user && isProtectedRoute(pathname)) {

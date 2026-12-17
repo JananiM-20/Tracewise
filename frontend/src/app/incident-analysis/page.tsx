@@ -1352,15 +1352,16 @@ function IncidentAnalysisContent() {
   // Keep session stable when transitioning from unsaved intake -> newly generated report
   const isSameGeneratedSession = Boolean(urlCaseId && urlCaseId === createdFromNewId);
 
+  const userId = user?.id ?? null;
   const requestKey =
-    configured && user && urlCaseId && !isSameGeneratedSession
-      ? `${user.id}::${urlCaseId}::${reloadNonce}`
+    configured && !authLoading && userId && urlCaseId && !isSameGeneratedSession
+      ? `${userId}::${urlCaseId}::${reloadNonce}`
       : "";
 
   const [detailState, setDetailState] = useState<CaseDetailFetchState | null>(null);
 
   useEffect(() => {
-    if (!requestKey || !user || !urlCaseId) return;
+    if (!requestKey || !userId || !urlCaseId) return;
     let active = true;
 
     const loadDetail = async () => {
@@ -1368,7 +1369,7 @@ function IncidentAnalysisContent() {
       try {
         const detail = await caseService.getCaseDetail(urlCaseId);
         if (!active) return;
-        upsertBackendCase(user.id, detail);
+        upsertBackendCase(userId, detail);
         setDetailState({ requestKey, status: "ready", caseItem: detail });
       } catch (err) {
         if (!active) return;
@@ -1400,7 +1401,7 @@ function IncidentAnalysisContent() {
     return () => {
       active = false;
     };
-  }, [requestKey, user, urlCaseId]);
+  }, [requestKey, userId, urlCaseId]);
 
   const currentDetail =
     requestKey && detailState?.requestKey === requestKey ? detailState : null;

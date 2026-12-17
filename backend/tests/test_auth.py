@@ -285,3 +285,27 @@ def test_jwks_connection_failure_returns_503_without_leaking_url(
     assert "secret-ref" not in resp.text
     assert token not in resp.text
     app.dependency_overrides.clear()
+
+
+def test_me_accepts_token_with_minor_clock_skew_on_iat(auth_client) -> None:
+    client, private_key, _ = auth_client
+    now = int(time.time())
+    user_id = str(uuid4())
+    token = jwt.encode(
+        {
+            "sub": user_id,
+            "email": "skew@example.com",
+            "role": "authenticated",
+            "aud": TEST_AUDIENCE,
+            "iss": TEST_ISSUER,
+            "iat": now + 10,
+            "exp": now + 3600,
+        },
+        private_key,
+        algorithm="ES256",
+        headers={"kid": TEST_KID},
+    )
+
+    resp = client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 200
+    assert resp.json()["id"] == user_id

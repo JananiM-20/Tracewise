@@ -14,27 +14,54 @@ export interface ApiClientOptions extends RequestInit {
 
 const TOKEN_REFRESH_SKEW_SECONDS = 30;
 
+let inflightRefreshPromise: Promise<string | null> | null = null;
+
+async function refreshBrowserAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined" || !isSupabaseConfigured()) {
+    return null;
+  }
+
+  if (inflightRefreshPromise) {
+    return inflightRefreshPromise;
+  }
+
+  inflightRefreshPromise = (async () => {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error } = await supabase.auth.refreshSession();
+      if (error || !data.session?.access_token) {
+        return null;
+      }
+      return data.session.access_token;
+    } catch {
+      return null;
+    } finally {
+      inflightRefreshPromise = null;
+    }
+  })();
+
+  return inflightRefreshPromise;
+}
+
 async function resolveBrowserAccessToken(forceRefresh = false): Promise<string | null> {
   if (typeof window === "undefined" || !isSupabaseConfigured()) {
     return null;
   }
 
   try {
-    const supabase = createSupabaseBrowserClient();
     if (forceRefresh) {
-      const { data, error } = await supabase.auth.refreshSession();
-      if (error || !data.session?.access_token) {
-        return null;
-      }
-      return data.session.access_token;
+      return await refreshBrowserAccessToken();
     }
 
+    const supabase = createSupabaseBrowserClient();
     const { data, error } = await supabase.auth.getSession();
-    if (error) return null;
+    if (error) {
+      return await refreshBrowserAccessToken();
+    }
 
     const currentSession = data.session;
     if (!currentSession?.access_token) {
-      return null;
+      return await refreshBrowserAccessToken();
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
@@ -42,8 +69,13 @@ async function resolveBrowserAccessToken(forceRefresh = false): Promise<string |
       typeof currentSession.expires_at === "number" &&
       currentSession.expires_at - nowSec <= TOKEN_REFRESH_SKEW_SECONDS
     ) {
-      const refreshed = await supabase.auth.refreshSession();
-      return refreshed.data.session?.access_token ?? currentSession.access_token;
+      const refreshedToken = await refreshBrowserAccessToken();
+      if (refreshedToken) {
+        return refreshedToken;
+      }
+      return currentSession.expires_at > nowSec
+        ? currentSession.access_token
+        : null;
     }
 
     return currentSession.access_token;
@@ -109,10 +141,19 @@ async function executeAuthenticatedFetch(
   }
 
   const hasExplicitAuth = headers.has("Authorization");
+  const requiresBrowserAuth =
+    !skipAuth &&
+    !hasExplicitAuth &&
+    typeof window !== "undefined" &&
+    isSupabaseConfigured();
+
+  let initialToken: string | null = null;
   if (!skipAuth && !hasExplicitAuth) {
-    const token = await resolveBrowserAccessToken(false);
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
+    initialToken = await resolveBrowserAccessToken(false);
+    if (initialToken) {
+      headers.set("Authorization", `Bearer ${initialToken}`);
+    } else if (requiresBrowserAuth) {
+      throw new ApiError(401, "Your session expired. Please sign in again.");
     }
   }
 
@@ -121,10 +162,10 @@ async function executeAuthenticatedFetch(
     headers,
   });
 
-  // On 401, attempt one transparent session refresh and retry once.
+  // On 401, attempt one transparent session refresh and retry once with a distinct token.
   if (response.status === 401 && !skipAuth && !hasExplicitAuth) {
     const refreshedToken = await resolveBrowserAccessToken(true);
-    if (refreshedToken) {
+    if (refreshedToken && refreshedToken !== initialToken) {
       headers.set("Authorization", `Bearer ${refreshedToken}`);
       response = await fetch(url, {
         ...fetchOptions,

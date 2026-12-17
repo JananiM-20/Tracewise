@@ -24,7 +24,7 @@ import {
   isUnconfirmedOptionValue,
   removeActivityIndicator,
 } from "@/lib/discoveryEngine";
-import { generateIntelligenceAssessment } from "@/lib/incidentIntelligenceEngine";
+import { buildIncidentIntelligenceAssessment } from "@/lib/incidentIntelligenceEngine";
 import { EvidenceUploader } from "@/components/intake/EvidenceUploader";
 
 interface AdaptiveWorkspaceProps {
@@ -55,7 +55,10 @@ export const AdaptiveWorkspace: React.FC<AdaptiveWorkspaceProps> = ({
   const reportedEvents = deriveReportedEvents(data);
   const preservedOtherFields = getPreservedOtherCategoryFields(data);
 
-  const assessment = useMemo(() => generateIntelligenceAssessment(data), [data]);
+  const assessment = useMemo(
+    () => buildIncidentIntelligenceAssessment(data),
+    [data]
+  );
 
   const isDescriptionValid = data.description.trim().length >= 10;
   const isReadyForReport = data.category !== "" && isDescriptionValid;

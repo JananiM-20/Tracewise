@@ -14,6 +14,7 @@ from app.schemas.auth import AuthenticatedSession, AuthenticatedUser
 # Supported asymmetric JWS algorithms served via Supabase JWKS (project currently uses ES256 EC P-256).
 ASYMMETRIC_JWT_ALGORITHMS = ("ES256", "RS256", "EdDSA")
 LEGACY_SYMMETRIC_ALGORITHM = "HS256"
+JWT_CLOCK_SKEW_LEEWAY_SECONDS = 30
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -90,6 +91,7 @@ def verify_supabase_access_token(
                 algorithms=[alg],
                 audience=audience,
                 issuer=issuer,
+                leeway=JWT_CLOCK_SKEW_LEEWAY_SECONDS,
                 options=decode_options,
             )
         except PyJWKClientError as exc:
@@ -115,6 +117,7 @@ def verify_supabase_access_token(
                 algorithms=[LEGACY_SYMMETRIC_ALGORITHM],
                 audience=audience,
                 issuer=issuer,
+                leeway=JWT_CLOCK_SKEW_LEEWAY_SECONDS,
                 options=decode_options,
             )
         except InvalidTokenError as exc:

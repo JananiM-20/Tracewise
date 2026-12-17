@@ -104,9 +104,10 @@ export const ComplaintPreparationView: React.FC<
     null | "copy" | "pdf" | "print"
   >(null);
 
+  const userId = user?.id ?? null;
   const [reloadNonce, setReloadNonce] = useState(0);
   const requestKey =
-    isBackendMode && user ? `${user.id}::${caseItem.id}::${reloadNonce}` : "";
+    isBackendMode && userId ? `${userId}::${caseItem.id}::${reloadNonce}` : "";
 
   const [fetchState, setFetchState] = useState<DraftFetchState | null>(null);
   const [localBackendDraft, setLocalBackendDraft] = useState<
@@ -117,6 +118,10 @@ export const ComplaintPreparationView: React.FC<
   });
 
   const draftRef = useRef<ComplaintDraftRecord | undefined>(undefined);
+  const caseItemRef = useRef(caseItem);
+  useEffect(() => {
+    caseItemRef.current = caseItem;
+  }, [caseItem]);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveSeqRef = useRef(0);
 
@@ -129,18 +134,19 @@ export const ComplaintPreparationView: React.FC<
   }, []);
 
   useEffect(() => {
-    if (!requestKey || !user) return;
+    if (!requestKey || !userId) return;
     let active = true;
+    const currentCase = caseItemRef.current;
 
     const loadOrCreateDraft = async () => {
       setFetchState({ requestKey, status: "loading" });
       try {
-        let remote = await complaintDraftService.getDraft(caseItem.id);
+        let remote = await complaintDraftService.getDraft(currentCase.id);
         if (!active) return;
 
         if (!remote) {
           const initial = createInitialDraftRecord(
-            caseItem,
+            currentCase,
             generationContextRef.current
           );
           remote = await complaintDraftService.upsertDraft(initial);
@@ -148,13 +154,13 @@ export const ComplaintPreparationView: React.FC<
         }
 
         const reconciled = reconcileDraftRecord(
-          caseItem,
+          currentCase,
           remote,
           generationContextRef.current
         );
         draftRef.current = reconciled;
         setLocalBackendDraft(reconciled);
-        upsertBackendComplaintDraft(user.id, reconciled);
+        upsertBackendComplaintDraft(userId, reconciled);
         setFetchState({ requestKey, status: "ready" });
         setSaveBanner({ status: "idle" });
       } catch (err) {
@@ -178,7 +184,7 @@ export const ComplaintPreparationView: React.FC<
     return () => {
       active = false;
     };
-  }, [requestKey, user, caseItem]);
+  }, [requestKey, userId, caseItem.id]);
 
   const activeFetchState =
     requestKey && fetchState?.requestKey === requestKey ? fetchState : null;

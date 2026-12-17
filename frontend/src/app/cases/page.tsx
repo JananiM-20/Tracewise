@@ -98,13 +98,14 @@ function MyCasesContent() {
   const effectiveSelectedId =
     selection.urlCaseId === urlCaseId ? selection.caseId : urlCaseId;
 
+  const userId = user?.id ?? null;
   const detailRequestKey =
-    configured && user && effectiveSelectedId
-      ? `${user.id}::${effectiveSelectedId}::${detailReloadNonce}`
+    configured && !authLoading && userId && effectiveSelectedId
+      ? `${userId}::${effectiveSelectedId}::${detailReloadNonce}`
       : "";
 
   useEffect(() => {
-    if (!detailRequestKey || !user || !effectiveSelectedId) return;
+    if (!detailRequestKey || !userId || !effectiveSelectedId) return;
     let active = true;
 
     const loadDetail = async () => {
@@ -112,7 +113,7 @@ function MyCasesContent() {
       try {
         const detail = await caseService.getCaseDetail(effectiveSelectedId);
         if (!active) return;
-        upsertBackendCase(user.id, detail);
+        upsertBackendCase(userId, detail);
         setDetailState({
           requestKey: detailRequestKey,
           status: "ready",
@@ -148,7 +149,7 @@ function MyCasesContent() {
     return () => {
       active = false;
     };
-  }, [detailRequestKey, user, effectiveSelectedId]);
+  }, [detailRequestKey, userId, effectiveSelectedId]);
 
   const currentDetailState =
     detailRequestKey && detailState?.requestKey === detailRequestKey
